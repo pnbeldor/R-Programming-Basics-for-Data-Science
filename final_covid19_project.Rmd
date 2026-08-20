@@ -1,0 +1,173 @@
+---
+title: "R Notebook"
+output: html_notebook
+---
+
+```{r}
+#install.packages("httr")
+#install.packages("rvest")
+
+require("httr")
+require("rvest")
+```
+
+
+```{r}
+library(httr)
+library(rvest)
+library(xml2)
+```
+
+
+```{r}
+get_wiki_covid19_page <- function() {
+  wiki_base_url <- "https://en.wikipedia.org/w/index.php"
+  page <- "Template:COVID-19_testing_by_country"
+  
+  covid19_response <- GET(url = wiki_base_url, query = page)
+  
+  return(covid19_response)
+}
+
+response <- get_wiki_covid19_page()
+response
+
+tables = response > html_table()
+
+tables
+
+
+html_doc <- read_html("https://en.wikipedia.org/w/index.php?title=Template:COVID-19_testing_by_country")
+html_doc
+
+root_node <- read_html("https://en.wikipedia.org/w/index.php?title=Template:COVID-19_testing_by_country")
+html_node
+
+table_node <- html_node(root_node, "table")
+table_node
+
+covid_dataframe <- html_table(table_node)
+head(covid_dataframe)
+
+
+
+```
+This is an [R Markdown](http://rmarkdown.rstudio.com) Notebook. When you execute code within the notebook, the results appear beneath the code. 
+
+Try executing this chunk by clicking the *Run* button within the chunk or by placing your cursor inside it and pressing *Ctrl+Shift+Enter*. 
+
+
+```{r}
+library(httr)
+library(rvest)
+library(xml2)
+
+root_node <- read_html("https://en.wikipedia.org/w/index.php?title=Template:COVID-19_testing_by_country")
+
+tables <- root_node %>% html_table(fill = TRUE)
+
+covid19_dataframe <-as.data.frame(tables[[2]])
+head(covid19_dataframe)
+
+preprocess_covid_data_frame <- function(data_frame) {
+    colnames(data_frame)
+    shape <- dim(data_frame)
+
+    # Remove the World row
+    new_data_frame<-data_frame[!(data_frame$`Country.or.region`=="World"),]
+    # Remove the last row
+    new_data_frame <- new_data_frame[1:172, ]
+    data_frame <- data_frame[1:172,  ]
+    
+    # We don't need the Units and Ref columns, so can be removed
+    new_data_frame["Ref."] <- NULL
+    new_data_frame["Units.b."] <- NULL
+    
+    # Renaming the columns
+    names(new_data_frame) <- c("country", "date", "tested", "confirmed", "confirmed.tested.ratio", "tested.population.ratio", "confirmed.population.ratio")
+    
+    # Convert column data types
+    new_data_frame$country <- as.factor(data_frame[["Country or region"]])
+    new_data_frame$date <- as.factor(data_frame$`Date[a]`)
+    new_data_frame$tested <- as.numeric(gsub(",","",data_frame$Tested))
+    new_data_frame$confirmed <- as.numeric(gsub(",","",data_frame$`Confirmed(cases)`))
+    new_data_frame$'confirmed.tested.ratio' <- as.numeric(gsub(",","",data_frame$`Confirmed /tested,%`))
+    new_data_frame$'tested.population.ratio' <- as.numeric(gsub(",","",data_frame$`Tested /population,%`))
+    new_data_frame$'confirmed.population.ratio' <- as.numeric(gsub(",","",data_frame$`Confirmed /population,%`))
+    
+    return(new_data_frame)
+}
+names(covid19_dataframe)
+
+pre_process_covid19_data <- preprocess_covid_data_frame(covid19_dataframe)
+head(pre_process_covid19_data)
+
+
+summary(pre_process_covid19_data)
+
+write.csv(pre_process_covid19_data, "./covid.csv", row.names = FALSE)
+
+# Read covid_data_frame_csv from the csv file
+covid_data <- read.csv("./covid.csv")
+
+# Get the 5th to 10th rows, with two "country" "confirmed" columns
+subset_covid_data <- covid_data[5:10, c("country", "confirmed")]
+subset_covid_data
+
+# Get the total confirmed cases worldwide
+confirmed_cases <- sum(covid_data["confirmed"])
+
+# Get the total tested cases worldwide
+tested_cases <- sum(covid_data$tested)
+
+# Get the positive ratio (confirmed / tested)
+positive_ratio <- (confirmed_cases / tested_cases)
+
+
+# Get the `country` column
+country <- covid_data$country
+
+# Check its class (should be charact
+class(country)
+
+# Sort the countries A to Z
+country_a_to_z <- sort(country)
+
+# Sort the countries Z to A
+country_z_to_a <- sort(country, decreasing = TRUE)
+
+# Print the sorted Z to A list
+country_z_to_a
+
+# Use a regular expression `United.+` to find matches
+united_rows <-grep("United.+", covid_data$country, ignore.case =TRUE)
+
+# Print the matched country names
+print(covid_data$country[united_rows])
+
+# Select a subset (should be only one row) of data frame based on a selected country name and columns
+usa_index <- grep("United States|Canada", covid_data$country, ignore.case = TRUE)
+usa_covid <- covid_data[usa_index, ]
+
+canada_index <- grep("Canada", covid_data$country, ignore.case = TRUE)
+canada_covid <- covid_data[canada_index, ]
+print(usa_covid)
+print(canada_covid)
+
+# Select a subset (should be only one row) of data frame based on a selected country name and columns
+
+# Use if-else statement
+# if (check which confirmed.population value is greater) {
+#    print()
+# } else {
+#    print()
+# }
+
+
+```
+
+Add a new chunk by clicking the *Insert Chunk* button on the toolbar or by pressing *Ctrl+Alt+I*.
+
+When you save the notebook, an HTML file containing the code and output will be saved alongside it (click the *Preview* button or press *Ctrl+Shift+K* to preview the HTML file).
+
+The preview shows you a rendered HTML copy of the contents of the editor. Consequently, unlike *Knit*, *Preview* does not run any R code chunks. Instead, the output of the chunk when it was last run in the editor is displayed.
